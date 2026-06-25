@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="wordcloud-cli",
-    version="1.0.0",
+    version="1.1.0",
     description="Beautiful ASCII word clouds in your terminal",
     long_description=open("README.md").read(),
     long_description_content_type="text/markdown",

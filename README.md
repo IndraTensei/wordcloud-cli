@@ -1,24 +1,25 @@
-# wordcloud-cli 🎨
+# wordcloud-cli
 
 > Beautiful ASCII word clouds, right in your terminal.
 
-`wordcloud-cli` generates colorful, customizable word cloud visualizations from any text — no browser, no GUI, no dependencies. Just pipe in text and get a gorgeous word cloud in seconds.
+`wordcloud-cli` generates colorful, customizable word cloud visualizations from any text -- no browser, no GUI, no dependencies. Just pipe in text and get a gorgeous word cloud in seconds.
 
 ![Demo](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![Platform](https://img.shields.io/badge/platform-linux%20%7C%20macOS%20%7C%20WSL-lightgrey.svg)
 
-## ✨ Features
+## Features
 
-- **🌊 Four visual styles** — `list`, `scatter`, `spiral`, and `big` (ASCII art letters)
-- **🎨 Ten color palettes** — ocean, sunset, forest, neon, fire, pastel, mono, rainbow, cyber, autumn
-- **📥 Multiple input methods** — direct text (`--text`), file (`--file`), or stdin pipes
-- **🔧 Customizable** — control word count, minimum length, extra stop words, output width
-- **📤 Export** — save plain-text output with `--export`
-- **🐍 Zero dependencies** — pure Python 3.10+, no pip installs needed
-- **🌈 Beautiful ANSI colors** — works in any modern terminal
+- **Five visual styles** -- `list`, `scatter`, `spiral`, `wave`, and `big` (ASCII art letters)
+- **Eleven color palettes** -- ocean, sunset, forest, neon, fire, pastel, mono, rainbow, cyber, autumn, aurora
+- **Multiple input methods** -- direct text (`--text`), file (`--file`), or stdin pipes
+- **Customizable** -- control word count, minimum length, extra stop words, output width
+- **Config file** -- set defaults in `~/.wordcloudrc`
+- **Export** -- save plain-text output with `--export`
+- **Zero dependencies** -- pure Python 3.10+, no pip installs needed
+- **Beautiful ANSI colors** -- works in any modern terminal
 
-## 🚀 Quick Start
+## Quick Start
 
 ```bash
 # Clone and run
@@ -35,7 +36,7 @@ sudo cp wordcloud_cli.py /usr/local/bin/wordcloud-cli
 wordcloud-cli --text "now available everywhere"
 ```
 
-## 📖 Usage
+## Usage
 
 ```bash
 wordcloud-cli [OPTIONS]
@@ -67,6 +68,9 @@ wordcloud-cli --file essay.txt --style scatter
 # Spiral arrangement
 wordcloud-cli --file essay.txt --style spiral
 
+# Sine-wave flow
+wordcloud-cli --file essay.txt --style wave
+
 # Giant ASCII art letters (top 8 words)
 wordcloud-cli --file essay.txt --style big
 ```
@@ -84,23 +88,39 @@ wordcloud-cli --file essay.txt --palette mono
 wordcloud-cli --file essay.txt --palette rainbow     # default
 wordcloud-cli --file essay.txt --palette cyber
 wordcloud-cli --file essay.txt --palette autumn
+wordcloud-cli --file essay.txt --palette aurora
 ```
 
 ### Options
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `-t, --text TEXT` | Input text directly | — |
-| `-f, --file FILE` | Read from file | — |
+| `-t, --text TEXT` | Input text directly | -- |
+| `-f, --file FILE` | Read from file | -- |
 | `-s, --style STYLE` | Visual style | `list` |
 | `-p, --palette PAL` | Color palette | `rainbow` |
 | `-w, --words N` | Max words to show | `20` |
 | `-m, --min-length N` | Minimum word length | `2` |
 | `--width N` | Output width (chars) | `80` |
 | `--no-stop-words` | Disable stop word filter | off |
-| `--extra-stop-words` | Additional stop words (csv) | — |
-| `--export FILE` | Export plain text to file | — |
-| `-V, --version` | Show version | — |
+| `--extra-stop-words` | Additional stop words (csv) | -- |
+| `--export FILE` | Export plain text to file | -- |
+| `-V, --version` | Show version | -- |
+
+### Config File
+
+Create `~/.wordcloudrc` to set default options:
+
+```ini
+# ~/.wordcloudrc
+style=list
+palette=aurora
+words=30
+width=100
+min-length=3
+```
+
+Command-line arguments override config file values.
 
 ### Export
 
@@ -120,7 +140,7 @@ wordcloud-cli --text "the the the a a a" --no-stop-words
 wordcloud-cli --file essay.txt --extra-stop-words "said,like,just"
 ```
 
-## 📸 Examples
+## Examples
 
 ### List style with bar charts
 ```
@@ -149,12 +169,26 @@ wordcloud-cli --file essay.txt --extra-stop-words "said,like,just"
         RETURN          MODULE
 ```
 
-## 🧪 Requirements
+### Wave style
+```
+  WORD CLOUD
+
+                          CODE
+            PYTHON
+     FUNCTION        LOOP
+                 DATA
+       CLASS               PROGRAM
+  VARIABLE     LIST
+          STRING       IMPORT
+                    RETURN
+```
+
+## Requirements
 
 - Python 3.10+
 - A terminal with ANSI color support (any modern terminal)
 
-## 🤝 Contributing
+## Contributing
 
 Contributions are welcome! Here's how to get started:
 
@@ -171,13 +205,12 @@ Contributions are welcome! Here's how to get started:
 - New color palettes
 - Unicode block character rendering for higher "resolution"
 - Word cloud as SVG/PNG export
-- Config file support (`~/.wordcloudrc`)
 - Interactive mode (live preview while typing)
 
-## 📄 License
+## License
 
-[MIT](https://opensource.org/licenses/MIT) — use it, modify it, share it. Have fun!
+[MIT](https://opensource.org/licenses/MIT) -- use it, modify it, share it. Have fun!
 
 ---
 
-Made with ❤️ by [IndraTensei](https://github.com/IndraTensei)
+Made with care by [IndraTensei](https://github.com/IndraTensei)

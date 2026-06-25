@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-wordcloud-cli — Beautiful ASCII word clouds in your terminal.
+wordcloud-cli -- Beautiful ASCII word clouds in your terminal.
 
 Generate colorful, customizable word clouds from any text, right from the command line.
 Perfect for presentations, social media, or just having fun with words.
@@ -8,10 +8,12 @@ Perfect for presentations, social media, or just having fun with words.
 
 import argparse
 import re
+import os
 import sys
 import math
 import random
 from collections import Counter
+from pathlib import Path
 
 # ── Color / style helpers ──────────────────────────────────────────────────────
 
@@ -65,6 +67,7 @@ PALETTES = {
     "rainbow":  [Colors.RED, Colors.ORANGE, Colors.YELLOW, Colors.GREEN, Colors.BLUE, Colors.VIOLET, Colors.PINK],
     "cyber":    [Colors.CYAN, Colors.MAGENTA, Colors.LIME, Colors.PINK, Colors.VIOLET],
     "autumn":   [Colors.RED, Colors.ORANGE, Colors.GOLD, Colors.YELLOW, Colors.CORAL],
+    "aurora":   [Colors.VIOLET, Colors.MAGENTA, Colors.CYAN, Colors.TEAL, Colors.MINT, Colors.LAVENDER],
 }
 
 # Default stop words to filter out
@@ -83,6 +86,37 @@ DEFAULT_STOP_WORDS = {
     "up", "us", "use", "want", "way", "we", "well", "what", "when", "where",
     "which", "while", "who", "whom", "why", "you", "your",
 }
+
+
+# ── Config file support ───────────────────────────────────────────────────────
+
+CONFIG_PATH = Path.home() / ".wordcloudrc"
+
+
+def load_config() -> dict[str, str]:
+    """Load default options from ~/.wordcloudrc if it exists.
+
+    Config file format (one per line):
+        style=list
+        palette=ocean
+        words=30
+        width=100
+        min-length=3
+    """
+    config: dict[str, str] = {}
+    if not CONFIG_PATH.exists():
+        return config
+    try:
+        for line in CONFIG_PATH.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if "=" in line:
+                key, _, value = line.partition("=")
+                config[key.strip()] = value.strip()
+    except OSError:
+        pass
+    return config
 
 
 # ── Word frequency analysis ───────────────────────────────────────────────────
@@ -107,7 +141,7 @@ def count_words(words: list[str], stop_words: set[str] | None = None,
 BLOCK_CHARS = " ░▒▓█"
 
 def _get_block(density: float) -> str:
-    """Map 0.0–1.0 density to a block character."""
+    """Map 0.0-1.0 density to a block character."""
     idx = min(int(density * (len(BLOCK_CHARS) - 1)), len(BLOCK_CHARS) - 1)
     return BLOCK_CHARS[idx]
 
@@ -200,6 +234,7 @@ def render_cloud(
       - "scatter": Words placed at random positions in a grid, sized by frequency
       - "list":    Words in a ranked list with bar chart
       - "spiral":  Words arranged in a spiral pattern
+      - "wave":    Words flowing in a sine-wave pattern
       - "big":     Large ASCII art letters
     """
     palette = PALETTES.get(palette_name, PALETTES["rainbow"])
@@ -216,6 +251,8 @@ def render_cloud(
         return _render_big(top_words, max_count, palette)
     elif style == "spiral":
         return _render_spiral(top_words, max_count, palette, width)
+    elif style == "wave":
+        return _render_wave(top_words, max_count, palette, width)
     else:
         return _render_scatter(top_words, max_count, palette, width)
 
@@ -404,6 +441,77 @@ def _render_spiral(top_words: list[tuple[str, int]], max_count: int,
     return "\n".join(lines)
 
 
+def _render_wave(top_words: list[tuple[str, int]], max_count: int,
+                 palette: list[str], width: int) -> str:
+    """Render words flowing in a sine-wave pattern.
+
+    Words are placed along a sine curve, with font size (upper/lower case)
+    reflecting frequency. The result looks like a flowing ribbon of words.
+    """
+    height = min(max(14, len(top_words) * 2 + 4), 30)
+    grid: list[list[str]] = [[" " for _ in range(width)] for _ in range(height)]
+    grid_colors: list[list[str]] = [["" for _ in range(width)] for _ in range(height)]
+
+    # Amplitude: how tall the wave is (in rows)
+    amplitude = max(3, (height - 4) // 2)
+    mid_y = height // 2
+
+    for i, (word, count) in enumerate(top_words):
+        color = palette[i % len(palette)]
+        scale = max(1, min(3, int(1 + (count / max_count) * 2)))
+        display = word.upper() if scale >= 2 else word
+
+        word_len = len(display)
+        if word_len > width - 4:
+            display = display[:width - 4]
+            word_len = len(display)
+
+        # X position: spread words evenly across width
+        if len(top_words) > 1:
+            spacing = (width - 4) / (len(top_words) - 1)
+        else:
+            spacing = 0
+        x = int(2 + i * spacing)
+
+        if x + word_len >= width:
+            x = max(1, width - word_len - 1)
+
+        # Y position: sine wave
+        phase = (i / max(1, len(top_words) - 1)) * 2 * math.pi
+        y = int(mid_y + amplitude * math.sin(phase))
+        y = max(1, min(height - 2, y))
+
+        # Place the word
+        for j, ch in enumerate(display):
+            if x + j < width:
+                grid[y][x + j] = ch
+                grid_colors[y][x + j] = color
+
+    # Render grid
+    lines: list[str] = []
+    lines.append("")
+    lines.append(f"  {Colors.BOLD}{'WORD CLOUD':^{width}}{Colors.RESET}")
+    lines.append("")
+
+    for r in range(height):
+        row_str = "  "
+        current_color = ""
+        for c in range(width):
+            ch = grid[r][c]
+            cc = grid_colors[r][c]
+            if cc and cc != current_color:
+                if current_color:
+                    row_str += Colors.RESET
+                row_str += cc
+                current_color = cc
+            row_str += ch
+        row_str += Colors.RESET
+        lines.append(row_str)
+
+    lines.append("")
+    return "\n".join(lines)
+
+
 def _render_big(top_words: list[tuple[str, int]], max_count: int,
                 palette: list[str]) -> str:
     """Render top words in large ASCII art letters."""
@@ -425,10 +533,10 @@ def _render_big(top_words: list[tuple[str, int]], max_count: int,
 
 # ── CLI entry point ────────────────────────────────────────────────────────────
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(config: dict[str, str]) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="wordcloud-cli",
-        description="🎨 Generate beautiful ASCII word clouds in your terminal",
+        description="Generate beautiful ASCII word clouds in your terminal",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""\
 Examples:
@@ -436,10 +544,12 @@ Examples:
   %(prog)s --file essay.txt --style list --palette ocean
   %(prog)s --file speech.txt --style big --words 5
   echo "to be or not to be" | %(prog)s --style scatter
-  curl -s https://example.com | %(prog)s --style spiral --palette sunset
+  %(prog)s --file essay.txt --style wave --palette aurora
 
-Styles: scatter, list, spiral, big
-Palettes: ocean, sunset, forest, neon, fire, pastel, mono, rainbow, cyber, autumn
+Styles: scatter, list, spiral, wave, big
+Palettes: ocean, sunset, forest, neon, fire, pastel, mono, rainbow, cyber, autumn, aurora
+
+Config: defaults can be set in ~/.wordcloudrc
 """,
     )
 
@@ -455,32 +565,32 @@ Palettes: ocean, sunset, forest, neon, fire, pastel, mono, rainbow, cyber, autum
 
     parser.add_argument(
         "--style", "-s",
-        choices=["scatter", "list", "spiral", "big"],
-        default="list",
+        choices=["scatter", "list", "spiral", "wave", "big"],
+        default=config.get("style", "list"),
         help="Visual style (default: list)",
     )
     parser.add_argument(
         "--palette", "-p",
         choices=list(PALETTES.keys()),
-        default="rainbow",
+        default=config.get("palette", "rainbow"),
         help="Color palette (default: rainbow)",
     )
     parser.add_argument(
         "--words", "-w",
         type=int,
-        default=20,
+        default=int(config.get("words", "20")),
         help="Maximum number of words to display (default: 20)",
     )
     parser.add_argument(
         "--min-length", "-m",
         type=int,
-        default=2,
+        default=int(config.get("min-length", "2")),
         help="Minimum word length (default: 2)",
     )
     parser.add_argument(
         "--width",
         type=int,
-        default=80,
+        default=int(config.get("width", "80")),
         help="Output width in characters (default: 80)",
     )
     parser.add_argument(
@@ -499,14 +609,15 @@ Palettes: ocean, sunset, forest, neon, fire, pastel, mono, rainbow, cyber, autum
     parser.add_argument(
         "--version", "-V",
         action="version",
-        version="%(prog)s 1.0.0",
+        version="%(prog)s 1.1.0",
     )
 
     return parser
 
 
 def main() -> None:
-    parser = build_parser()
+    config = load_config()
+    parser = build_parser(config)
     args = parser.parse_args()
 
     # ── Gather input ──────────────────────────────────────────────────────
@@ -557,7 +668,7 @@ def main() -> None:
         plain = _re.sub(r"\033\[[0-9;]*m", "", output)
         with open(args.export, "w", encoding="utf-8") as fh:
             fh.write(plain)
-        print(f"  {Colors.GREEN}✓ Exported to {args.export}{Colors.RESET}")
+        print(f"  {Colors.GREEN}Exported to {args.export}{Colors.RESET}")
 
 
 if __name__ == "__main__":
