@@ -10,9 +10,10 @@
 
 ## Features
 
-- **Five visual styles** -- `list`, `scatter`, `spiral`, `wave`, and `big` (ASCII art letters)
-- **Eleven color palettes** -- ocean, sunset, forest, neon, fire, pastel, mono, rainbow, cyber, autumn, aurora
+- **Six visual styles** -- `list`, `scatter`, `spiral`, `wave`, `big` (ASCII art letters), and `circle` (radial rings)
+- **Twelve color palettes** -- ocean, sunset, forest, neon, fire, pastel, mono, rainbow, cyber, autumn, aurora, night
 - **Multiple input methods** -- direct text (`--text`), file (`--file`), or stdin pipes
+- **JSON output** -- emit ranked word frequencies as JSON with `--json` for scripting and pipelines
 - **Customizable** -- control word count, minimum length, extra stop words, output width
 - **Config file** -- set defaults in `~/.wordcloudrc`
 - **Export** -- save plain-text output with `--export`
@@ -73,6 +74,9 @@ wordcloud-cli --file essay.txt --style wave
 
 # Giant ASCII art letters (top 8 words)
 wordcloud-cli --file essay.txt --style big
+
+# Radial rings (most frequent word at center)
+wordcloud-cli --file essay.txt --style circle
 ```
 
 ### Palettes
@@ -89,6 +93,7 @@ wordcloud-cli --file essay.txt --palette rainbow     # default
 wordcloud-cli --file essay.txt --palette cyber
 wordcloud-cli --file essay.txt --palette autumn
 wordcloud-cli --file essay.txt --palette aurora
+wordcloud-cli --file essay.txt --palette night
 ```
 
 ### Options
@@ -105,6 +110,7 @@ wordcloud-cli --file essay.txt --palette aurora
 | `--no-stop-words` | Disable stop word filter | off |
 | `--extra-stop-words` | Additional stop words (csv) | -- |
 | `--export FILE` | Export plain text to file | -- |
+| `--json` | Output word frequencies as JSON | off |
 | `-V, --version` | Show version | -- |
 
 ### Config File
@@ -128,6 +134,18 @@ Save the visualization without ANSI color codes:
 
 ```bash
 wordcloud-cli --file essay.txt --export cloud.txt
+```
+
+### JSON output
+
+Emit ranked word frequencies as JSON instead of ASCII art. Handy for
+piping into `jq`, dashboards, or other scripts.
+
+```bash
+wordcloud-cli --file essay.txt --json
+# → [{"rank": 1, "word": "python", "count": 42}, ...]
+
+wordcloud-cli --text "ship it ship it deploy" --json | jq '.[0]'
 ```
 
 ### Filtering
@@ -168,8 +186,8 @@ wordcloud-cli --file essay.txt --extra-stop-words "said,like,just"
      STRING     LIST        DICTIONARY
         RETURN          MODULE
 ```
-
 ### Wave style
+
 ```
   WORD CLOUD
 
@@ -181,6 +199,21 @@ wordcloud-cli --file essay.txt --extra-stop-words "said,like,just"
   VARIABLE     LIST
           STRING       IMPORT
                     RETURN
+```
+
+### Circle style (radial rings)
+
+```
+  WORD CLOUD
+
+            deep
+
+          PREDICT
+          MODEL
+
+       LEARN DATA
+          network
+         TRAIN
 ```
 
 ## Requirements

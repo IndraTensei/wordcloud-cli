@@ -68,6 +68,7 @@ PALETTES = {
     "cyber":    [Colors.CYAN, Colors.MAGENTA, Colors.LIME, Colors.PINK, Colors.VIOLET],
     "autumn":   [Colors.RED, Colors.ORANGE, Colors.GOLD, Colors.YELLOW, Colors.CORAL],
     "aurora":   [Colors.VIOLET, Colors.MAGENTA, Colors.CYAN, Colors.TEAL, Colors.MINT, Colors.LAVENDER],
+    "night":    [Colors.GRAY, Colors.SKY, Colors.VIOLET, Colors.LAVENDER, Colors.BLUE, Colors.WHITE],
 }
 
 # Default stop words to filter out
@@ -253,6 +254,8 @@ def render_cloud(
         return _render_spiral(top_words, max_count, palette, width)
     elif style == "wave":
         return _render_wave(top_words, max_count, palette, width)
+    elif style == "circle":
+        return _render_circle(top_words, max_count, palette, width)
     else:
         return _render_scatter(top_words, max_count, palette, width)
 
@@ -531,6 +534,105 @@ def _render_big(top_words: list[tuple[str, int]], max_count: int,
     return "\n".join(lines)
 
 
+def _render_circle(top_words: list[tuple[str, int]], max_count: int,
+                   palette: list[str], width: int) -> str:
+    """Render words arranged in concentric rings, biggest word in the center.
+
+    The most frequent word sits at the very center, then subsequent words
+    are placed on expanding circular rings (frequency descending). The
+    result reads like a radial / sunburst word cloud.
+    """
+    height = min(max(15, len(top_words) // 2 + 8), 40)
+    grid: list[list[str]] = [[" " for _ in range(width)] for _ in range(height)]
+    grid_colors: list[list[str]] = [["" for _ in range(width)] for _ in range(height)]
+
+    cx, cy = width // 2, height // 2
+    max_radius = min(width, height) // 2 - 2
+
+    # Distribute words across rings based on a square-root scale so the
+    # denser inner rings get the highest-frequency words.
+    n = len(top_words)
+    for i, (word, count) in enumerate(top_words):
+        color = palette[i % len(palette)]
+        scale = max(1, min(3, int(1 + (count / max_count) * 2)))
+        display = word.upper() if scale >= 2 else word
+
+        word_len = len(display)
+        if word_len > width - 4:
+            display = display[:width - 4]
+            word_len = len(display)
+
+        radius = int(max_radius * math.sqrt((i + 1) / max(1, n)))
+        radius = max(0, min(max_radius, radius))
+
+        # Place the word along the ring at an angle offset by index so the
+        # words do not all stack on the same spoke.
+        angle = (i * 2.399963)  # golden-angle spacing for even angular spread
+        placed = False
+        for attempt in range(120):
+            a = angle + attempt * 0.18
+            col = int(cx + radius * math.cos(a) - word_len / 2)
+            row = int(cy - radius * math.sin(a))
+            col = max(1, min(width - word_len - 1, col))
+            row = max(1, min(height - 2, row))
+
+            overlap = False
+            for c in range(max(0, col - 1), min(width, col + word_len + 1)):
+                if grid[row][c] != " ":
+                    overlap = True
+                    break
+
+            if not overlap:
+                for j, ch in enumerate(display):
+                    grid[row][col + j] = ch
+                    grid_colors[row][col + j] = color
+                placed = True
+                break
+
+        if not placed:
+            # Final fallback: scan the target ring at many angles for a free slot.
+            for scan in range(360):
+                a = angle + scan * (math.pi / 180)
+                col = int(cx + radius * math.cos(a) - word_len / 2)
+                row = int(cy - radius * math.sin(a))
+                col = max(1, min(width - word_len - 1, col))
+                row = max(1, min(height - 2, row))
+                occ = any(grid[row][c] != " " for c in range(max(0, col - 1), min(width, col + word_len + 1)))
+                if not occ:
+                    for j, ch in enumerate(display):
+                        grid[row][col + j] = ch
+                        grid_colors[row][col + j] = color
+                    placed = True
+                    break
+
+        if not placed:
+            # Last resort: drop the word to avoid ugly overlaps.
+            pass
+
+    lines: list[str] = []
+    lines.append("")
+    lines.append(f"  {Colors.BOLD}{'WORD CLOUD':^{width}}{Colors.RESET}")
+    lines.append("")
+
+    for r in range(height):
+        row_str = "  "
+        current_color = ""
+        for c in range(width):
+            ch = grid[r][c]
+            cc = grid_colors[r][c]
+            if cc and cc != current_color:
+                if current_color:
+                    row_str += Colors.RESET
+                row_str += cc
+                current_color = cc
+            row_str += ch
+        row_str += Colors.RESET
+        lines.append(row_str)
+
+    lines.append("")
+    return "\n".join(lines)
+
+
 # ── CLI entry point ────────────────────────────────────────────────────────────
 
 def build_parser(config: dict[str, str]) -> argparse.ArgumentParser:
@@ -546,8 +648,8 @@ Examples:
   echo "to be or not to be" | %(prog)s --style scatter
   %(prog)s --file essay.txt --style wave --palette aurora
 
-Styles: scatter, list, spiral, wave, big
-Palettes: ocean, sunset, forest, neon, fire, pastel, mono, rainbow, cyber, autumn, aurora
+Styles: scatter, list, spiral, wave, big, circle
+Palettes: ocean, sunset, forest, neon, fire, pastel, mono, rainbow, cyber, autumn, aurora, night
 
 Config: defaults can be set in ~/.wordcloudrc
 """,
@@ -565,7 +667,7 @@ Config: defaults can be set in ~/.wordcloudrc
 
     parser.add_argument(
         "--style", "-s",
-        choices=["scatter", "list", "spiral", "wave", "big"],
+        choices=["scatter", "list", "spiral", "wave", "big", "circle"],
         default=config.get("style", "list"),
         help="Visual style (default: list)",
     )
@@ -607,9 +709,14 @@ Config: defaults can be set in ~/.wordcloudrc
         help="Export plain text output to a file (no ANSI colors)",
     )
     parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Output word frequencies as JSON instead of ASCII art",
+    )
+    parser.add_argument(
         "--version", "-V",
         action="version",
-        version="%(prog)s 1.1.0",
+        version="%(prog)s 1.2.0",
     )
 
     return parser
@@ -660,7 +767,16 @@ def main() -> None:
         width=args.width,
     )
 
-    print(output)
+    if args.json:
+        import json
+        data = [
+            {"rank": i + 1, "word": w, "count": c}
+            for i, (w, c) in enumerate(counts.most_common(args.words))
+        ]
+        json.dump(data, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        print(output)
 
     # ── Optional export ───────────────────────────────────────────────────
     if args.export:
